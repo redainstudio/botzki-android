@@ -10,8 +10,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -67,7 +65,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BotzkiMessageBubble(
     message: BotzkiMessage,
@@ -277,9 +274,9 @@ fun BotzkiMessageBubble(
 
                     if (!isUser && showCitations && message.citations.isNotEmpty() && !message.isStreaming) {
                         Spacer(modifier = Modifier.height(8.dp))
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        BotzkiWrapRow(
+                            horizontalSpacing = 6.dp,
+                            verticalSpacing = 6.dp
                         ) {
                             message.citations.forEach { citation ->
                                 Surface(

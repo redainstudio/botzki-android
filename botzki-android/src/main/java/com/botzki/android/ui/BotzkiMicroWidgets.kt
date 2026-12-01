@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -31,7 +29,6 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -48,6 +45,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
@@ -55,6 +54,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -62,6 +62,70 @@ import com.botzki.android.model.BillingCycle
 import com.botzki.android.model.LeadCaptureData
 import com.botzki.android.model.MicroWidgetData
 import kotlin.math.roundToInt
+
+@Composable
+internal fun BotzkiWrapRow(
+    modifier: Modifier = Modifier,
+    horizontalSpacing: Dp = 6.dp,
+    verticalSpacing: Dp = 6.dp,
+    content: @Composable () -> Unit
+) {
+    Layout(content = content, modifier = modifier) { measurables, constraints ->
+        val hSpacePx = horizontalSpacing.roundToPx()
+        val vSpacePx = verticalSpacing.roundToPx()
+        val maxWidth = constraints.maxWidth
+        val childConstraints = constraints.copy(minWidth = 0, minHeight = 0)
+
+        val rows = mutableListOf<List<Placeable>>()
+        val rowHeights = mutableListOf<Int>()
+        var currentRow = mutableListOf<Placeable>()
+        var currentRowWidth = 0
+        var currentRowHeight = 0
+
+        measurables.forEach { measurable ->
+            val placeable = measurable.measure(childConstraints)
+            val neededWidth = if (currentRow.isEmpty()) placeable.width else currentRowWidth + hSpacePx + placeable.width
+            if (currentRow.isNotEmpty() && maxWidth != Int.MAX_VALUE && neededWidth > maxWidth) {
+                rows.add(currentRow)
+                rowHeights.add(currentRowHeight)
+                currentRow = mutableListOf(placeable)
+                currentRowWidth = placeable.width
+                currentRowHeight = placeable.height
+            } else {
+                currentRow.add(placeable)
+                currentRowWidth = neededWidth
+                currentRowHeight = maxOf(currentRowHeight, placeable.height)
+            }
+        }
+        if (currentRow.isNotEmpty()) {
+            rows.add(currentRow)
+            rowHeights.add(currentRowHeight)
+        }
+
+        val totalWidth = if (constraints.hasFixedWidth) {
+            maxWidth
+        } else {
+            val widest = rows.maxOfOrNull { row ->
+                row.sumOf { it.width } + hSpacePx * (row.size - 1).coerceAtLeast(0)
+            } ?: 0
+            widest.coerceIn(constraints.minWidth, maxWidth)
+        }
+        val totalHeight = (rowHeights.sum() + vSpacePx * (rows.size - 1).coerceAtLeast(0))
+            .coerceIn(constraints.minHeight, constraints.maxHeight)
+
+        layout(totalWidth, totalHeight) {
+            var y = 0
+            rows.forEachIndexed { rowIndex, row ->
+                var x = 0
+                row.forEach { placeable ->
+                    placeable.placeRelative(x, y)
+                    x += placeable.width + hSpacePx
+                }
+                y += rowHeights[rowIndex] + vSpacePx
+            }
+        }
+    }
+}
 
 @Composable
 fun BotzkiMicroWidgetView(
@@ -298,9 +362,14 @@ fun BotzkiCalculatorWidget(
                 )
             }
 
-            HorizontalDivider(
-                thickness = 1.dp,
-                color = if (palette.isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(
+                        if (palette.isDark) Color.White.copy(alpha = 0.08f)
+                        else Color.Black.copy(alpha = 0.06f)
+                    )
             )
 
             // Compact Price + Action Footer
@@ -363,7 +432,6 @@ fun BotzkiCalculatorWidget(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BotzkiSchedulerWidget(
     widget: MicroWidgetData,
@@ -458,9 +526,9 @@ fun BotzkiSchedulerWidget(
                     fontSize = 10.sp,
                     fontWeight = FontWeight.SemiBold
                 )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                BotzkiWrapRow(
+                    horizontalSpacing = 5.dp,
+                    verticalSpacing = 5.dp
                 ) {
                     dates.forEach { d ->
                         val selected = d == selectedDate
@@ -489,9 +557,9 @@ fun BotzkiSchedulerWidget(
                     fontSize = 10.sp,
                     fontWeight = FontWeight.SemiBold
                 )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                BotzkiWrapRow(
+                    horizontalSpacing = 5.dp,
+                    verticalSpacing = 5.dp
                 ) {
                     slots.forEach { s ->
                         val selected = s == selectedSlot
