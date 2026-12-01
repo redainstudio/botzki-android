@@ -1,6 +1,11 @@
 package com.botzki.android.ui
 
+import android.app.Activity
+import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
+import android.speech.RecognizerIntent
+import android.speech.tts.TextToSpeech
 import android.util.Base64
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -34,6 +39,7 @@ import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.AttachFile
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SentimentSatisfiedAlt
 import androidx.compose.material.icons.rounded.Star
@@ -64,6 +70,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -72,6 +79,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.botzki.android.Botzki
 import com.botzki.android.BotzkiHeaderVariant
 import com.botzki.android.BotzkiThemeMode
@@ -95,17 +104,34 @@ fun BotzkiChatView(
     themeMode: BotzkiThemeMode = BotzkiThemeMode.AUTO,
     primaryColor: String? = null,
     headerVariant: BotzkiHeaderVariant = BotzkiHeaderVariant.WAVE,
+    headerBackground: String? = null,
+    headerTextColor: String? = null,
+    headerDivider: Boolean = true,
+    userBubbleColor: String? = null,
+    userTextColor: String? = null,
+    assistantBubbleColor: String? = null,
+    assistantTextColor: String? = null,
     applyStatusBarPadding: Boolean = false,
     greetingTitle: String = "Hello! How can I help you today?",
     greeting: String = "Ask me anything or pick a topic below to get started.",
     templateTitle: String = "POPULAR QUESTIONS",
     templateMessages: List<BotzkiTemplateMessage> = emptyList(),
     placeholder: String = "Compose your message...",
+    maxFileSizeMb: Int = 5,
     enableImageUpload: Boolean = true,
     enableEmoji: Boolean = true,
+    enableVoiceInput: Boolean = false,
+    enableVoiceOutput: Boolean = true,
+    enableHumanHandoff: Boolean = true,
+    enableActionEngine: Boolean = true,
     enableVoiceCall: Boolean? = null,
+    showAvatars: Boolean = true,
+    showUserAvatar: Boolean = false,
+    userLabel: String? = null,
     showSupportButton: Boolean = true,
     showNewChatButton: Boolean = true,
+    showClearButton: Boolean = true,
+    showExportButton: Boolean = true,
     showCloseButton: Boolean = false,
     showHandoffBanner: Boolean = true,
     showBackToBotButton: Boolean = true,
@@ -113,11 +139,20 @@ fun BotzkiChatView(
     showCitations: Boolean = false,
     showCopyButton: Boolean = true,
     showBranding: Boolean = true,
+    onNewChat: () -> Unit = {},
+    onTemplateClick: (BotzkiTemplateMessage) -> Unit = {},
     onClose: () -> Unit = {}
 ) {
     val uiState by controller.uiState.collectAsState()
     val resolvedPrimary = primaryColor ?: uiState.botInfo?.primaryColor
-    val palette = rememberBotzkiPalette(themeMode = themeMode, primaryColorHex = resolvedPrimary)
+    val palette = rememberBotzkiPalette(
+        themeMode = themeMode,
+        primaryColorHex = resolvedPrimary,
+        userBubbleColorHex = userBubbleColor,
+        userTextColorHex = userTextColor,
+        assistantBubbleColorHex = assistantBubbleColor,
+        assistantTextColorHex = assistantTextColor
+    )
     val isVoiceCallEnabled = enableVoiceCall ?: if (Botzki.isInitialized) Botzki.config.enableVoiceCall else true
 
     val displayTitle = title ?: uiState.botInfo?.widgetTitle ?: uiState.botInfo?.name ?: "AI Assistant"
@@ -135,10 +170,35 @@ fun BotzkiChatView(
     var pendingImageMime by remember { mutableStateOf<String?>(null) }
     var localError by remember { mutableStateOf<String?>(null) }
     var showEmojiMenu by remember { mutableStateOf(false) }
+    var previewBitmap by remember { mutableStateOf<Bitmap?>(null) }
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
+
+    val tts = remember(enableVoiceOutput) {
+        if (!enableVoiceOutput) null
+        else TextToSpeech(context) {}
+    }
+    DisposableEffect(tts) {
+        onDispose {
+            tts?.stop()
+            tts?.shutdown()
+        }
+    }
+
+    val speechLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val spoken = result.data
+                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull()
+            if (!spoken.isNullOrBlank()) {
+                inputText = if (inputText.isBlank()) spoken else "$inputText $spoken"
+            }
+        }
+    }
 
     val voiceManager = remember(uiState.sessionId, isVoiceCallEnabled) {
         val cfg = if (Botzki.isInitialized) Botzki.config else null
@@ -173,8 +233,8 @@ fun BotzkiChatView(
                 try {
                     val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
                     val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                    if (bytes == null || bytes.size > 5 * 1024 * 1024) {
-                        Pair<String?, String?>(null, "Image must be smaller than 5 MB.")
+                    if (bytes == null || bytes.size > maxFileSizeMb * 1024 * 1024) {
+                        Pair<String?, String?>(null, "Image must be smaller than $maxFileSizeMb MB.")
                     } else {
                         val b64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
                         Pair("data:$mime;base64,$b64", mime)
@@ -264,17 +324,37 @@ fun BotzkiChatView(
                 subtitle = displaySubtitle,
                 palette = palette,
                 headerVariant = headerVariant,
+                headerBackground = headerBackground,
+                headerTextColor = headerTextColor,
+                headerDivider = headerDivider,
                 applyStatusBarPadding = applyStatusBarPadding,
                 isHandoffActive = uiState.isHandoffActive,
                 operatorName = uiState.assignedOperator?.name,
+                enableHumanHandoff = enableHumanHandoff,
                 enableVoiceCall = isVoiceCallEnabled,
                 showSupportButton = showSupportButton,
                 showNewChatButton = showNewChatButton,
+                showClearButton = showClearButton,
+                showExportButton = showExportButton,
                 showCloseButton = showCloseButton,
                 onSupportClick = { controller.requestHumanHandoff(reason = "User requested from header") },
                 onCallClick = { voiceManager.startCall() },
-                onNewChatClick = { controller.newChat() },
+                onNewChatClick = {
+                    controller.newChat()
+                    onNewChat()
+                },
                 onClearChatClick = { controller.clearMessages() },
+                onExportChatClick = {
+                    val transcript = controller.exportTranscript()
+                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_SUBJECT, "$displayTitle Transcript")
+                        putExtra(Intent.EXTRA_TEXT, transcript)
+                    }
+                    try {
+                        context.startActivity(Intent.createChooser(shareIntent, "Export Chat Transcript"))
+                    } catch (_: Exception) {}
+                },
                 onCloseClick = onClose
             )
 
@@ -432,7 +512,14 @@ fun BotzkiChatView(
                                                 shadowElevation = if (palette.isDark) 0.dp else 1.dp,
                                                 modifier = Modifier
                                                     .weight(1f)
-                                                    .clickable { controller.sendMessage(item.prompt) }
+                                                    .clickable {
+                                                        onTemplateClick(item)
+                                                        if (item.action == "insert") {
+                                                            inputText = item.prompt
+                                                        } else {
+                                                            controller.sendMessage(item.prompt)
+                                                        }
+                                                    }
                                             ) {
                                                 Text(
                                                     text = item.title,
@@ -462,12 +549,25 @@ fun BotzkiChatView(
                             BotzkiMessageBubble(
                                 message = msg,
                                 palette = palette,
+                                showAvatars = showAvatars,
+                                showUserAvatar = showUserAvatar,
+                                userLabel = userLabel,
                                 showFeedback = showFeedback,
                                 showCitations = showCitations,
                                 showCopyButton = showCopyButton,
+                                enableVoiceOutput = enableVoiceOutput,
+                                enableActionEngine = enableActionEngine,
                                 onFeedback = { id, rating -> controller.submitFeedback(id, rating) },
                                 onExecuteAction = { controller.executeAction(it) },
-                                onCancelAction = { controller.cancelAction(it) }
+                                onCancelAction = { controller.cancelAction(it) },
+                                onSpeakText = { text ->
+                                    tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "botzki_tts")
+                                },
+                                onSendActionMessage = { text -> controller.sendMessage(text) },
+                                onSubmitLead = { msgId, email, name, phone ->
+                                    controller.submitLeadCapture(msgId, email, name, phone)
+                                },
+                                onImageClick = { bmp -> previewBitmap = bmp }
                             )
                         }
 
@@ -641,6 +741,28 @@ fun BotzkiChatView(
                                     )
                                 }
                             }
+                            if (enableVoiceInput) {
+                                IconButton(
+                                    onClick = {
+                                        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                        }
+                                        try {
+                                            speechLauncher.launch(intent)
+                                        } catch (_: Exception) {
+                                            localError = "Voice dictation is not available on this device."
+                                        }
+                                    },
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Mic,
+                                        contentDescription = "Voice dictation",
+                                        tint = palette.textSecondary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
                         }
 
                         val canSend = inputText.isNotBlank() || !pendingImageBase64.isNullOrBlank()
@@ -699,6 +821,43 @@ fun BotzkiChatView(
                 onToggleMute = { voiceManager.toggleMute() },
                 onToggleSpeaker = { voiceManager.toggleSpeaker() }
             )
+        }
+
+        previewBitmap?.let { bmp ->
+            Dialog(
+                onDismissRequest = { previewBitmap = null },
+                properties = DialogProperties(usePlatformDefaultWidth = false)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.9f))
+                        .clickable { previewBitmap = null }
+                        .padding(16.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Image(
+                        bitmap = bmp.asImageBitmap(),
+                        contentDescription = "Image preview",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    IconButton(
+                        onClick = { previewBitmap = null },
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(8.dp)
+                            .clip(CircleShape)
+                            .background(Color.Black.copy(alpha = 0.6f))
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = "Close preview",
+                            tint = Color.White
+                        )
+                    }
+                }
+            }
         }
     }
 }

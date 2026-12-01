@@ -44,13 +44,20 @@ fun parseHexColor(hex: String?, fallback: Color = Color(0xFF0EA5E9)): Color {
 fun rememberBotzkiPalette(
     themeMode: BotzkiThemeMode = BotzkiThemeMode.AUTO,
     primaryColorHex: String? = null,
-    primaryColor: Color = parseHexColor(primaryColorHex)
+    primaryColor: Color = parseHexColor(primaryColorHex),
+    userBubbleColorHex: String? = null,
+    userTextColorHex: String? = null,
+    assistantBubbleColorHex: String? = null,
+    assistantTextColorHex: String? = null
 ): BotzkiPalette {
     val isDark = when (themeMode) {
         BotzkiThemeMode.LIGHT -> false
         BotzkiThemeMode.DARK -> true
         BotzkiThemeMode.AUTO -> isSystemInDarkTheme()
     }
+
+    val resolvedUserBubble = parseHexColor(userBubbleColorHex, primaryColor)
+    val resolvedUserText = parseHexColor(userTextColorHex, Color.White)
 
     return if (isDark) {
         BotzkiPalette(
@@ -63,10 +70,10 @@ fun rememberBotzkiPalette(
             textPrimary = Color(0xFFF8FAFC),
             textSecondary = Color(0xFF94A3B8),
             border = Color(0xFF1F2937),
-            userBubble = primaryColor,
-            userText = Color.White,
-            assistantBubble = Color(0xFF1E293B),
-            assistantText = Color(0xFFF1F5F9),
+            userBubble = resolvedUserBubble,
+            userText = resolvedUserText,
+            assistantBubble = parseHexColor(assistantBubbleColorHex, Color(0xFF1E293B)),
+            assistantText = parseHexColor(assistantTextColorHex, Color(0xFFF1F5F9)),
             danger = Color(0xFFEF4444),
             success = Color(0xFF10B981)
         )
@@ -81,10 +88,10 @@ fun rememberBotzkiPalette(
             textPrimary = Color(0xFF0F172A),
             textSecondary = Color(0xFF64748B),
             border = Color(0xFFE2E8F0),
-            userBubble = primaryColor,
-            userText = Color.White,
-            assistantBubble = Color(0xFFF1F5F9),
-            assistantText = Color(0xFF0F172A),
+            userBubble = resolvedUserBubble,
+            userText = resolvedUserText,
+            assistantBubble = parseHexColor(assistantBubbleColorHex, Color(0xFFF1F5F9)),
+            assistantText = parseHexColor(assistantTextColorHex, Color(0xFF0F172A)),
             danger = Color(0xFFDC2626),
             success = Color(0xFF059669)
         )

@@ -53,28 +53,35 @@ fun BotzkiHeader(
     subtitle: String?,
     palette: BotzkiPalette,
     headerVariant: BotzkiHeaderVariant = BotzkiHeaderVariant.WAVE,
+    headerBackground: String? = null,
+    headerTextColor: String? = null,
+    headerDivider: Boolean = true,
     applyStatusBarPadding: Boolean = false,
     isHandoffActive: Boolean = false,
     operatorName: String? = null,
+    enableHumanHandoff: Boolean = true,
     enableVoiceCall: Boolean = true,
     showSupportButton: Boolean = true,
     showNewChatButton: Boolean = true,
+    showClearButton: Boolean = true,
+    showExportButton: Boolean = true,
     showCloseButton: Boolean = true,
     onSupportClick: () -> Unit = {},
     onCallClick: () -> Unit = {},
     onNewChatClick: () -> Unit = {},
     onClearChatClick: () -> Unit = {},
+    onExportChatClick: () -> Unit = {},
     onCloseClick: () -> Unit = {}
 ) {
-    val headerStart = palette.primary
+    val headerStart = parseHexColor(headerBackground, palette.primary)
     val headerEnd = Color(
-        red = (palette.primary.red * 0.72f).coerceIn(0f, 1f),
-        green = (palette.primary.green * 0.78f).coerceIn(0f, 1f),
-        blue = (palette.primary.blue * 1.05f).coerceIn(0f, 1f),
+        red = (headerStart.red * 0.72f).coerceIn(0f, 1f),
+        green = (headerStart.green * 0.78f).coerceIn(0f, 1f),
+        blue = (headerStart.blue * 1.05f).coerceIn(0f, 1f),
         alpha = 1f
     )
     val headerBrush = Brush.horizontalGradient(listOf(headerStart, headerEnd))
-    val headerFg = palette.onPrimary
+    val headerFg = parseHexColor(headerTextColor, palette.onPrimary)
     var menuExpanded by remember { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -162,7 +169,7 @@ fun BotzkiHeader(
                                 modifier = Modifier.size(18.dp)
                             )
                         }
-                    } else if (showSupportButton && !isHandoffActive) {
+                    } else if (enableHumanHandoff && showSupportButton && !isHandoffActive) {
                         IconButton(onClick = onSupportClick, modifier = Modifier.size(32.dp)) {
                             Icon(
                                 imageVector = Icons.Rounded.HeadsetMic,
@@ -186,14 +193,25 @@ fun BotzkiHeader(
                             expanded = menuExpanded,
                             onDismissRequest = { menuExpanded = false }
                         ) {
-                            DropdownMenuItem(
-                                text = { Text("Clear Chat") },
-                                onClick = {
-                                    menuExpanded = false
-                                    onClearChatClick()
-                                }
-                            )
-                            if (showSupportButton && !isHandoffActive) {
+                            if (showClearButton) {
+                                DropdownMenuItem(
+                                    text = { Text("Clear Chat") },
+                                    onClick = {
+                                        menuExpanded = false
+                                        onClearChatClick()
+                                    }
+                                )
+                            }
+                            if (showExportButton) {
+                                DropdownMenuItem(
+                                    text = { Text("Export Transcript") },
+                                    onClick = {
+                                        menuExpanded = false
+                                        onExportChatClick()
+                                    }
+                                )
+                            }
+                            if (enableHumanHandoff && showSupportButton && !isHandoffActive) {
                                 DropdownMenuItem(
                                     text = { Text("Talk to Human Support") },
                                     onClick = {
@@ -219,7 +237,7 @@ fun BotzkiHeader(
             }
         }
 
-        if (headerVariant != BotzkiHeaderVariant.NONE && headerVariant != BotzkiHeaderVariant.STRAIGHT) {
+        if (headerDivider && headerVariant != BotzkiHeaderVariant.NONE && headerVariant != BotzkiHeaderVariant.STRAIGHT) {
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()

@@ -76,6 +76,53 @@ enum class MessageRole {
 }
 
 /**
+ * Billing cycle option for the interactive Calculator micro-widget.
+ */
+@Serializable
+data class BillingCycle(
+    val label: String = "Monthly",
+    val discount: Double = 0.0
+)
+
+/**
+ * Interactive micro-widget payload returned by the Botzki AI engine (`calculator`, `scheduler`, `nps_poll`).
+ */
+@Serializable
+data class MicroWidgetData(
+    val type: String = "",
+    val title: String? = null,
+    val description: String? = null,
+    @SerialName("base_price") val basePrice: Double? = null,
+    @SerialName("unit_name") val unitName: String? = null,
+    @SerialName("unit_price") val unitPrice: Double? = null,
+    @SerialName("min_units") val minUnits: Int? = null,
+    @SerialName("max_units") val maxUnits: Int? = null,
+    @SerialName("default_units") val defaultUnits: Int? = null,
+    @SerialName("billing_cycles") val billingCycles: List<BillingCycle> = emptyList(),
+    @SerialName("cta_label") val ctaLabel: String? = null,
+    @SerialName("cta_url") val ctaUrl: String? = null,
+    @SerialName("duration_minutes") val durationMinutes: Int? = null,
+    @SerialName("available_dates") val availableDates: List<String> = emptyList(),
+    @SerialName("available_slots") val availableSlots: List<String> = emptyList(),
+    val timezone: String? = null,
+    @SerialName("submit_label") val submitLabel: String? = null,
+    val question: String? = null,
+    @SerialName("scale_type") val scaleType: String? = null,
+    @SerialName("min_label") val minLabel: String? = null,
+    @SerialName("max_label") val maxLabel: String? = null
+)
+
+/**
+ * Inline lead capture form payload returned on a message.
+ */
+@Serializable
+data class LeadCaptureData(
+    val title: String? = null,
+    val description: String? = null,
+    val submitted: Boolean = false
+)
+
+/**
  * Representation of a single message in the Botzki Android chat UI.
  */
 @Serializable
@@ -88,6 +135,8 @@ data class BotzkiMessage(
     val citations: List<Citation> = emptyList(),
     val proposedAction: ProposedBotAction? = null,
     val actionResult: ActionExecutionResult? = null,
+    val microWidget: MicroWidgetData? = null,
+    val leadCapture: LeadCaptureData? = null,
     val imageBase64: String? = null,
     val imageUrl: String? = null,
     val senderType: String? = null,
@@ -109,7 +158,9 @@ data class ChatResponse(
     val insufficientEvidence: Boolean = false,
     val sessionId: String? = null,
     val citations: List<Citation> = emptyList(),
-    val proposedAction: ProposedBotAction? = null
+    val proposedAction: ProposedBotAction? = null,
+    val microWidget: MicroWidgetData? = null,
+    val leadCapture: LeadCaptureData? = null
 ) {
     val resolvedText: String
         get() = reply ?: answer ?: content ?: message ?: ""
@@ -201,9 +252,13 @@ data class MediaUploadResult(
 
 /**
  * Quick starter prompt card shown on the empty welcome screen.
+ *
+ * @property action `"send"` (immediately sends prompt) or `"insert"` (fills composer input).
  */
 data class BotzkiTemplateMessage(
     val title: String,
     val prompt: String = title,
-    val description: String? = null
+    val description: String? = null,
+    val icon: String? = null,
+    val action: String = "send"
 )

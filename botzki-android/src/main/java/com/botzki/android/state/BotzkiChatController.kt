@@ -218,7 +218,9 @@ class BotzkiChatController(
                                 content = finalText,
                                 isStreaming = false,
                                 citations = response.citations,
-                                proposedAction = response.proposedAction
+                                proposedAction = response.proposedAction,
+                                microWidget = response.microWidget,
+                                leadCapture = response.leadCapture
                             ).also { finishedMessage = it }
                         } else {
                             m
@@ -477,6 +479,48 @@ class BotzkiChatController(
                 client.submitHandoffFeedback(ticketId, rating, feedback)
                 listener?.onCsatSubmitted(rating, feedback)
             } catch (_: Exception) {}
+        }
+    }
+
+    fun submitLeadCapture(
+        messageId: String,
+        email: String,
+        name: String? = null,
+        phone: String? = null,
+        company: String? = null,
+        notes: String? = null
+    ) {
+        updateMessages { list ->
+            list.map { m ->
+                if (m.id == messageId && m.leadCapture != null) {
+                    m.copy(leadCapture = m.leadCapture.copy(submitted = true))
+                } else m
+            }
+        }
+        scope.launch {
+            try {
+                client.captureLead(
+                    email = email,
+                    name = name,
+                    phone = phone,
+                    company = company,
+                    notes = notes,
+                    sessionId = _uiState.value.sessionId
+                )
+            } catch (_: Exception) {}
+        }
+    }
+
+    fun exportTranscript(): String {
+        val msgs = _uiState.value.messages
+        if (msgs.isEmpty()) return "No messages in conversation."
+        return msgs.joinToString("\n\n") { m ->
+            val sender = when (m.role) {
+                MessageRole.USER -> "You"
+                MessageRole.SYSTEM -> "System"
+                MessageRole.ASSISTANT -> m.senderName ?: "Assistant"
+            }
+            "[$sender]: ${m.content}"
         }
     }
 

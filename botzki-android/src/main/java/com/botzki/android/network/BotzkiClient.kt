@@ -13,7 +13,9 @@ import com.botzki.android.model.ChatResponse
 import com.botzki.android.model.Citation
 import com.botzki.android.model.HandoffRequestResponse
 import com.botzki.android.model.HandoffStatusResponse
+import com.botzki.android.model.LeadCaptureData
 import com.botzki.android.model.MediaUploadResult
+import com.botzki.android.model.MicroWidgetData
 import com.botzki.android.model.ProposedBotAction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -159,6 +161,8 @@ class BotzkiClient(
                 val accumulated = StringBuilder()
                 var citations: List<Citation> = emptyList()
                 var proposedAction: ProposedBotAction? = null
+                var microWidget: MicroWidgetData? = null
+                var leadCapture: LeadCaptureData? = null
                 var insufficientEvidence = false
 
                 while (!source.exhausted()) {
@@ -188,6 +192,12 @@ class BotzkiClient(
                             if (chunk.proposedAction != null) {
                                 proposedAction = chunk.proposedAction
                             }
+                            if (chunk.microWidget != null) {
+                                microWidget = chunk.microWidget
+                            }
+                            if (chunk.leadCapture != null) {
+                                leadCapture = chunk.leadCapture
+                            }
                             if (chunk.insufficientEvidence != null) {
                                 insufficientEvidence = chunk.insufficientEvidence
                             }
@@ -207,7 +217,9 @@ class BotzkiClient(
                     insufficientEvidence = insufficientEvidence,
                     sessionId = sessionId,
                     citations = citations,
-                    proposedAction = proposedAction
+                    proposedAction = proposedAction,
+                    microWidget = microWidget,
+                    leadCapture = leadCapture
                 )
             }
         } catch (e: BotzkiException) {
@@ -548,6 +560,8 @@ class BotzkiClient(
         val answer: String? = null,
         val citations: List<Citation>? = null,
         val proposedAction: ProposedBotAction? = null,
+        val microWidget: MicroWidgetData? = null,
+        val leadCapture: LeadCaptureData? = null,
         val insufficientEvidence: Boolean? = null
     )
 
