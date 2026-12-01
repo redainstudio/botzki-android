@@ -268,19 +268,29 @@ class BotzkiChatController(
     }
 
     fun submitFeedback(messageId: String, rating: String) {
+        val targetMsg = _uiState.value.messages.find { it.id == messageId }
+        val isOperator = targetMsg?.senderType?.equals("operator", ignoreCase = true) == true
         val numeric = if (rating == "up") 1 else -1
         updateMessages { list ->
             list.map { m -> if (m.id == messageId) m.copy(feedback = rating) else m }
         }
         scope.launch {
             try {
-                client.submitFeedback(
-                    rating = numeric,
+                client.reactToMessage(
                     messageId = messageId,
+                    reaction = rating,
                     sessionId = _uiState.value.sessionId
                 )
-            } catch (_: Exception) {
-                // Non-fatal
+            } catch (_: Exception) {}
+
+            if (!isOperator) {
+                try {
+                    client.submitFeedback(
+                        rating = numeric,
+                        messageId = messageId,
+                        sessionId = _uiState.value.sessionId
+                    )
+                } catch (_: Exception) {}
             }
         }
     }

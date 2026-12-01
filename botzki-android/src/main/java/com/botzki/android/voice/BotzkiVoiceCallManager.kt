@@ -221,6 +221,24 @@ class BotzkiVoiceCallManager(
                 _state.update { it.copy(peerMuted = muted) }
             }, Any::class.java)
 
+            // Gracefully inform operator if Screen Assist (HTML DOM Co-Browsing) is requested on native Android
+            connection.on("OnCoBrowseRequested", { raw: Any? ->
+                val obj = toJsonObject(raw)
+                val tid = obj?.get("ticketId")?.jsonPrimitive?.content ?: currentTicketId
+                if (!tid.isNullOrBlank()) {
+                    scope.launch(Dispatchers.IO) {
+                        try {
+                            connection.invoke(
+                                "RespondToCoBrowse",
+                                tid,
+                                false,
+                                "Screen Assist is only available on web browsers."
+                            ).blockingAwait()
+                        } catch (_: Exception) {}
+                    }
+                }
+            }, Any::class.java)
+
             hubConnection = connection
 
             scope.launch(Dispatchers.IO) {

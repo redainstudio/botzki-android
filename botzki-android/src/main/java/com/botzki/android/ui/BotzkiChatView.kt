@@ -6,6 +6,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -35,7 +36,6 @@ import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SentimentSatisfiedAlt
-import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.Stop
@@ -64,7 +64,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -73,6 +75,7 @@ import androidx.compose.ui.unit.sp
 import com.botzki.android.Botzki
 import com.botzki.android.BotzkiHeaderVariant
 import com.botzki.android.BotzkiThemeMode
+import com.botzki.android.R
 import com.botzki.android.model.BotzkiTemplateMessage
 import com.botzki.android.state.BotzkiChatController
 import com.botzki.android.voice.BotzkiVoiceCallManager
@@ -375,16 +378,18 @@ fun BotzkiChatView(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(48.dp)
-                                .clip(RoundedCornerShape(12.dp))
+                                .size(52.dp)
+                                .clip(RoundedCornerShape(14.dp))
                                 .background(palette.surfaceVariant),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.SmartToy,
+                            Image(
+                                painter = painterResource(
+                                    id = if (palette.isDark) R.drawable.botzki_logo_white else R.drawable.botzki_logo_dark
+                                ),
                                 contentDescription = null,
-                                tint = palette.primary,
-                                modifier = Modifier.size(26.dp)
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.size(34.dp)
                             )
                         }
                         Spacer(modifier = Modifier.height(14.dp))

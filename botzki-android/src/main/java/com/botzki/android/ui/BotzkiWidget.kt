@@ -1,16 +1,14 @@
 package com.botzki.android.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -21,10 +19,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.botzki.android.Botzki
 import com.botzki.android.BotzkiHeaderVariant
 import com.botzki.android.BotzkiThemeMode
+import com.botzki.android.R
 import com.botzki.android.model.BotzkiTemplateMessage
 import com.botzki.android.state.BotzkiChatController
 
@@ -45,6 +47,7 @@ fun BotzkiWidget(
     greeting: String = "Ask me anything or pick a topic below to get started.",
     templateTitle: String = "POPULAR QUESTIONS",
     templateMessages: List<BotzkiTemplateMessage> = emptyList(),
+    launcherLogo: Painter? = null,
     enableVoiceCall: Boolean? = null,
     showSupportButton: Boolean = true,
     showBranding: Boolean = true,
@@ -53,22 +56,24 @@ fun BotzkiWidget(
     var isOpen by remember { mutableStateOf(defaultOpen) }
     val palette = rememberBotzkiPalette(themeMode = themeMode, primaryColorHex = primaryColor)
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val resolvedLauncherLogo = launcherLogo ?: painterResource(id = R.drawable.botzki_logo_dark)
 
     Box(modifier = modifier.fillMaxSize()) {
         FloatingActionButton(
             onClick = { isOpen = true },
             shape = CircleShape,
-            containerColor = palette.primary,
-            contentColor = Color.White,
+            containerColor = if (launcherLogo == null) Color.White else palette.primary,
+            contentColor = Color.Unspecified,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(20.dp)
                 .size(58.dp)
         ) {
-            Icon(
-                imageVector = Icons.Rounded.ChatBubble,
+            Image(
+                painter = resolvedLauncherLogo,
                 contentDescription = "Open AI Assistant",
-                modifier = Modifier.size(26.dp)
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(36.dp)
             )
         }
 

@@ -244,6 +244,27 @@ class BotzkiClient(
     }
 
     /**
+     * Submits a visitor like/dislike reaction (`"up"` or `"down"`) on a specific AI or operator message.
+     */
+    suspend fun reactToMessage(
+        messageId: String,
+        reaction: String,
+        sessionId: String? = null
+    ) = withContext(Dispatchers.IO) {
+        val body = MessageReactionPayload(
+            rating = reaction,
+            reaction = reaction,
+            sessionId = sessionId
+        )
+        val req = Request.Builder()
+            .url("$baseUrl/api/v1/public/chat/${config.botId}/messages/${encode(messageId)}/reaction")
+            .post(json.encodeToString(body).toRequestBody(jsonMediaType))
+            .addBotzkiHeaders()
+            .build()
+        executeUnit(req)
+    }
+
+    /**
      * Captures visitor lead details into the Botzki Leads CRM.
      */
     suspend fun captureLead(
@@ -535,6 +556,13 @@ class BotzkiClient(
         val sessionId: String? = null,
         val messageId: String? = null,
         val feedbackCategory: String = "General"
+    )
+
+    @Serializable
+    private data class MessageReactionPayload(
+        val rating: String,
+        val reaction: String,
+        val sessionId: String? = null
     )
 
     @Serializable

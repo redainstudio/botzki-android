@@ -24,7 +24,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material.icons.rounded.ThumbDown
 import androidx.compose.material.icons.rounded.ThumbUp
 import androidx.compose.material3.Button
@@ -47,10 +46,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.botzki.android.R
 import com.botzki.android.model.BotzkiMessage
 import com.botzki.android.model.MessageRole
 import com.botzki.android.model.ProposedBotAction
@@ -141,11 +142,11 @@ fun BotzkiMessageBubble(
                         fontWeight = FontWeight.Bold
                     )
                 } else {
-                    Icon(
-                        imageVector = Icons.Rounded.SmartToy,
+                    Image(
+                        painter = painterResource(id = R.drawable.botzki_logo_white),
                         contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(15.dp)
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.size(16.dp)
                     )
                 }
             }

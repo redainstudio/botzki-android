@@ -1,6 +1,7 @@
 package com.botzki.android.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,7 +22,6 @@ import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.HeadsetMic
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -38,11 +38,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.botzki.android.BotzkiHeaderVariant
+import com.botzki.android.R
 
 @Composable
 fun BotzkiHeader(
@@ -98,12 +101,21 @@ fun BotzkiHeader(
                             .background(Color.White.copy(alpha = 0.2f)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = if (isHandoffActive) Icons.Rounded.HeadsetMic else Icons.Rounded.SmartToy,
-                            contentDescription = null,
-                            tint = headerFg,
-                            modifier = Modifier.size(18.dp)
-                        )
+                        if (isHandoffActive) {
+                            Icon(
+                                imageVector = Icons.Rounded.HeadsetMic,
+                                contentDescription = null,
+                                tint = headerFg,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        } else {
+                            Image(
+                                painter = painterResource(id = R.drawable.botzki_logo_white),
+                                contentDescription = null,
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     }
 
                     Spacer(modifier = Modifier.width(10.dp))
