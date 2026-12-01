@@ -359,6 +359,9 @@ class BotzkiClient(
             visitorName = visitorName ?: resolvedUser?.name,
             visitorEmail = visitorEmail ?: resolvedUser?.email,
             visitorAvatar = visitorAvatar ?: resolvedUser?.avatar ?: resolvedUser?.avatarUrl,
+            browser = "Android App (@botzki/android)",
+            os = "Android ${android.os.Build.VERSION.RELEASE ?: ""}".trim(),
+            deviceType = "Mobile",
             customData = config.visitorData.ifEmpty { null },
             tags = config.tags.ifEmpty { null },
             transcript = transcript.ifEmpty { null }
@@ -602,6 +605,9 @@ class BotzkiClient(
         val visitorName: String? = null,
         val visitorEmail: String? = null,
         val visitorAvatar: String? = null,
+        val browser: String? = null,
+        val os: String? = null,
+        val deviceType: String? = null,
         val customData: Map<String, String>? = null,
         val tags: List<String>? = null,
         val transcript: List<TranscriptItem>? = null

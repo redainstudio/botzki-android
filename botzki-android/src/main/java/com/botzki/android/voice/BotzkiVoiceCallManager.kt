@@ -229,9 +229,8 @@ class BotzkiVoiceCallManager(
                     scope.launch(Dispatchers.IO) {
                         try {
                             connection.invoke(
-                                "RespondToCoBrowse",
+                                "DeclineCoBrowse",
                                 tid,
-                                false,
                                 "Screen Assist is only available on web browsers."
                             ).blockingAwait()
                         } catch (_: Exception) {}

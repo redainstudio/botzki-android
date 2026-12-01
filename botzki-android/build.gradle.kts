@@ -15,7 +15,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         consumerProguardFiles("consumer-rules.pro")
 
-        buildConfigField("String", "SDK_VERSION", "\"0.1.2\"")
+        buildConfigField("String", "SDK_VERSION", "\"0.1.3\"")
     }
 
     buildTypes {
@@ -87,7 +87,7 @@ publishing {
         register<MavenPublication>("release") {
             groupId = "com.botzki"
             artifactId = "botzki-android"
-            version = "0.1.2"
+            version = "0.1.3"
 
             afterEvaluate {
                 from(components["release"])

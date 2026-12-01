@@ -190,10 +190,14 @@ data class HandoffStatusResponse(
  */
 @Serializable
 data class MediaUploadResult(
+    val mediaUrl: String = "",
     val url: String = "",
     val fileName: String? = null,
     val fileSize: Long? = null
-)
+) {
+    val resolvedUrl: String
+        get() = mediaUrl.ifBlank { url }
+}
 
 /**
  * Quick starter prompt card shown on the empty welcome screen.

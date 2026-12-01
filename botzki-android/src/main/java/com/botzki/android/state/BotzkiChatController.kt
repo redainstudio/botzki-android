@@ -131,10 +131,29 @@ class BotzkiChatController(
 
             scope.launch {
                 try {
+                    var uploadedImageUrl: String? = null
+                    if (!imageBase64.isNullOrBlank()) {
+                        val rawB64 = imageBase64.substringAfter("base64,", imageBase64)
+                        val bytes = android.util.Base64.decode(rawB64, android.util.Base64.DEFAULT)
+                        val mime = imageMimeType ?: "image/jpeg"
+                        val ext = when {
+                            mime.contains("png", ignoreCase = true) -> "png"
+                            mime.contains("webp", ignoreCase = true) -> "webp"
+                            mime.contains("gif", ignoreCase = true) -> "gif"
+                            else -> "jpg"
+                        }
+                        val uploadRes = client.uploadHandoffMedia(
+                            sessionId = sessionId,
+                            bytes = bytes,
+                            fileName = "attachment_${System.currentTimeMillis()}.$ext",
+                            mimeType = mime
+                        )
+                        uploadedImageUrl = uploadRes.resolvedUrl.ifBlank { null }
+                    }
                     client.sendHandoffMessage(
                         sessionId = sessionId,
-                        content = trimmed.ifEmpty { "Image attachment" },
-                        imageUrl = imageBase64
+                        content = trimmed.ifEmpty { if (uploadedImageUrl != null) "📷 Image attachment" else "" },
+                        imageUrl = uploadedImageUrl
                     )
                 } catch (e: Exception) {
                     _uiState.update { it.copy(error = e.message ?: "Failed to deliver message to support.") }
