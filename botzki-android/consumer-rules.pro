@@ -22,3 +22,6 @@
 -keep class com.botzki.android.BotzkiConfig { *; }
 -keep class com.botzki.android.BotzkiException { *; }
 -keep class com.botzki.android.BotzkiSecurityException { *; }
+-keep class com.botzki.android.voice.** { *; }
+-keep class org.webrtc.** { *; }
+-keep class com.microsoft.signalr.** { *; }

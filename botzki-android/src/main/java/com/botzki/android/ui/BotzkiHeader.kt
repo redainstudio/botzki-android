@@ -14,18 +14,28 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.HeadsetMic
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.SmartToy
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.text.font.FontWeight
@@ -40,25 +50,37 @@ fun BotzkiHeader(
     subtitle: String?,
     palette: BotzkiPalette,
     headerVariant: BotzkiHeaderVariant = BotzkiHeaderVariant.WAVE,
+    applyStatusBarPadding: Boolean = false,
     isHandoffActive: Boolean = false,
     operatorName: String? = null,
+    enableVoiceCall: Boolean = true,
     showSupportButton: Boolean = true,
     showNewChatButton: Boolean = true,
     showCloseButton: Boolean = true,
     onSupportClick: () -> Unit = {},
+    onCallClick: () -> Unit = {},
     onNewChatClick: () -> Unit = {},
+    onClearChatClick: () -> Unit = {},
     onCloseClick: () -> Unit = {}
 ) {
-    val headerBg = palette.primary
+    val headerStart = palette.primary
+    val headerEnd = Color(
+        red = (palette.primary.red * 0.72f).coerceIn(0f, 1f),
+        green = (palette.primary.green * 0.78f).coerceIn(0f, 1f),
+        blue = (palette.primary.blue * 1.05f).coerceIn(0f, 1f),
+        alpha = 1f
+    )
+    val headerBrush = Brush.horizontalGradient(listOf(headerStart, headerEnd))
     val headerFg = palette.onPrimary
+    var menuExpanded by remember { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(headerBg)
-                .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 14.dp)
+                .background(headerBrush)
+                .then(if (applyStatusBarPadding) Modifier.statusBarsPadding() else Modifier)
+                .padding(horizontal = 14.dp, vertical = 12.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -71,79 +93,113 @@ fun BotzkiHeader(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.18f)),
+                            .size(30.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Color.White.copy(alpha = 0.2f)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = if (isHandoffActive) Icons.Rounded.HeadsetMic else Icons.Rounded.SmartToy,
                             contentDescription = null,
                             tint = headerFg,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(18.dp)
                         )
                     }
 
-                    Spacer(modifier = Modifier.width(12.dp))
+                    Spacer(modifier = Modifier.width(10.dp))
 
-                    Column(modifier = Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = if (isHandoffActive && !operatorName.isNullOrBlank()) operatorName else title,
-                                color = headerFg,
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Box(
-                                modifier = Modifier
-                                    .size(8.dp)
-                                    .clip(CircleShape)
-                                    .background(Color(0xFF22C55E))
-                            )
-                        }
-                        if (!subtitle.isNullOrBlank() || isHandoffActive) {
-                            Text(
-                                text = if (isHandoffActive) "Live Support Active" else subtitle.orEmpty(),
-                                color = headerFg.copy(alpha = 0.85f),
-                                fontSize = 12.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(
+                            text = title,
+                            color = headerFg,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFF22C55E))
+                        )
                     }
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (showSupportButton && !isHandoffActive) {
-                        IconButton(onClick = onSupportClick, modifier = Modifier.size(36.dp)) {
-                            Icon(
-                                imageVector = Icons.Rounded.HeadsetMic,
-                                contentDescription = "Talk to human support",
-                                tint = headerFg,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
                     if (showNewChatButton) {
-                        IconButton(onClick = onNewChatClick, modifier = Modifier.size(36.dp)) {
+                        IconButton(onClick = onNewChatClick, modifier = Modifier.size(32.dp)) {
                             Icon(
                                 imageVector = Icons.Rounded.Add,
                                 contentDescription = "Start new chat",
                                 tint = headerFg,
-                                modifier = Modifier.size(22.dp)
+                                modifier = Modifier.size(19.dp)
                             )
                         }
                     }
+                    if (enableVoiceCall && isHandoffActive) {
+                        IconButton(onClick = onCallClick, modifier = Modifier.size(32.dp)) {
+                            Icon(
+                                imageVector = Icons.Rounded.Call,
+                                contentDescription = "Call support specialist",
+                                tint = headerFg,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    } else if (showSupportButton && !isHandoffActive) {
+                        IconButton(onClick = onSupportClick, modifier = Modifier.size(32.dp)) {
+                            Icon(
+                                imageVector = Icons.Rounded.HeadsetMic,
+                                contentDescription = "Talk to human support",
+                                tint = headerFg,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+
+                    Box {
+                        IconButton(onClick = { menuExpanded = true }, modifier = Modifier.size(32.dp)) {
+                            Icon(
+                                imageVector = Icons.Rounded.MoreVert,
+                                contentDescription = "More options",
+                                tint = headerFg,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = menuExpanded,
+                            onDismissRequest = { menuExpanded = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Clear Chat") },
+                                onClick = {
+                                    menuExpanded = false
+                                    onClearChatClick()
+                                }
+                            )
+                            if (showSupportButton && !isHandoffActive) {
+                                DropdownMenuItem(
+                                    text = { Text("Talk to Human Support") },
+                                    onClick = {
+                                        menuExpanded = false
+                                        onSupportClick()
+                                    }
+                                )
+                            }
+                        }
+                    }
+
                     if (showCloseButton) {
-                        IconButton(onClick = onCloseClick, modifier = Modifier.size(36.dp)) {
+                        IconButton(onClick = onCloseClick, modifier = Modifier.size(32.dp)) {
                             Icon(
                                 imageVector = Icons.Rounded.Close,
                                 contentDescription = "Close chat",
                                 tint = headerFg,
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                     }
@@ -155,7 +211,7 @@ fun BotzkiHeader(
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(14.dp)
+                    .height(12.dp)
                     .background(palette.background)
             ) {
                 val w = size.width
@@ -164,7 +220,7 @@ fun BotzkiHeader(
                     moveTo(0f, 0f)
                     when (headerVariant) {
                         BotzkiHeaderVariant.WAVE -> {
-                            cubicTo(w * 0.25f, h * 1.1f, w * 0.65f, -h * 0.2f, w, h * 0.7f)
+                            cubicTo(w * 0.25f, h * 1.15f, w * 0.65f, -h * 0.25f, w, h * 0.75f)
                             lineTo(w, 0f)
                         }
                         BotzkiHeaderVariant.CURVE -> {
@@ -178,7 +234,7 @@ fun BotzkiHeader(
                     }
                     close()
                 }
-                drawPath(path = path, color = headerBg)
+                drawPath(path = path, brush = headerBrush)
             }
         }
     }

@@ -32,6 +32,7 @@ data class BotzkiChatUiState(
     val botInfo: BotInfoResponse? = null,
     val isHandoffActive: Boolean = false,
     val isWaitingForHuman: Boolean = false,
+    val activeTicketId: String? = null,
     val assignedOperator: AssignedOperator? = null,
     val requiresEmailForHandoff: Boolean = false,
     val pendingHandoffReason: String? = null,
@@ -392,6 +393,7 @@ class BotzkiChatController(
                     it.copy(
                         isWaitingForHuman = true,
                         isHandoffActive = true,
+                        activeTicketId = resp.resolvedTicketId ?: it.activeTicketId,
                         pendingHandoffReason = null
                     )
                 }
@@ -469,12 +471,19 @@ class BotzkiChatController(
                                 it.copy(
                                     isHandoffActive = true,
                                     isWaitingForHuman = false,
+                                    activeTicketId = statusResp.ticketId ?: it.activeTicketId,
                                     assignedOperator = nextOp ?: it.assignedOperator
                                 )
                             }
                         }
                         "WaitingHuman" -> {
-                            _uiState.update { it.copy(isWaitingForHuman = true, isHandoffActive = true) }
+                            _uiState.update {
+                                it.copy(
+                                    isWaitingForHuman = true,
+                                    isHandoffActive = true,
+                                    activeTicketId = statusResp.ticketId ?: it.activeTicketId
+                                )
+                            }
                         }
                         "BotHandling", "Closed", "Resolved" -> {
                             _uiState.update {

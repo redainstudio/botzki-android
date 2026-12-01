@@ -47,6 +47,7 @@ class BotzkiWidgetView @JvmOverloads constructor(
         greetingTitle: String = "Hello! How can I help you today?",
         greeting: String = "Ask me anything or pick a topic below to get started.",
         templateMessages: List<BotzkiTemplateMessage> = emptyList(),
+        enableVoiceCall: Boolean? = null,
         showSupportButton: Boolean = true,
         showBranding: Boolean = true,
         defaultOpen: Boolean = false
@@ -61,6 +62,7 @@ class BotzkiWidgetView @JvmOverloads constructor(
                 greetingTitle = greetingTitle,
                 greeting = greeting,
                 templateMessages = templateMessages,
+                enableVoiceCall = enableVoiceCall,
                 showSupportButton = showSupportButton,
                 showBranding = showBranding,
                 defaultOpen = defaultOpen

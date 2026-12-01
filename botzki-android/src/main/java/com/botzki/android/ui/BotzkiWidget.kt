@@ -45,6 +45,7 @@ fun BotzkiWidget(
     greeting: String = "Ask me anything or pick a topic below to get started.",
     templateTitle: String = "POPULAR QUESTIONS",
     templateMessages: List<BotzkiTemplateMessage> = emptyList(),
+    enableVoiceCall: Boolean? = null,
     showSupportButton: Boolean = true,
     showBranding: Boolean = true,
     defaultOpen: Boolean = false
@@ -90,6 +91,7 @@ fun BotzkiWidget(
                     greeting = greeting,
                     templateTitle = templateTitle,
                     templateMessages = templateMessages,
+                    enableVoiceCall = enableVoiceCall,
                     showSupportButton = showSupportButton,
                     showCloseButton = true,
                     showBranding = showBranding,

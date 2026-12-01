@@ -60,7 +60,8 @@ data class BotzkiConfig(
     val storageKey: String? = null,
     val defaultSessionId: String? = null,
     val visitorData: Map<String, String> = emptyMap(),
-    val tags: List<String> = emptyList()
+    val tags: List<String> = emptyList(),
+    val enableVoiceCall: Boolean = true
 ) {
     init {
         if (botId.isBlank()) {

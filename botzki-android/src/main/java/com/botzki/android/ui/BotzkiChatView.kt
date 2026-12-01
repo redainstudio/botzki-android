@@ -31,14 +31,18 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.AttachFile
+import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.SentimentSatisfiedAlt
+import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -46,6 +50,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -70,12 +75,13 @@ import com.botzki.android.BotzkiHeaderVariant
 import com.botzki.android.BotzkiThemeMode
 import com.botzki.android.model.BotzkiTemplateMessage
 import com.botzki.android.state.BotzkiChatController
+import com.botzki.android.voice.BotzkiVoiceCallManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Full-featured, embedded Jetpack Compose chat interface powered by [BotzkiChatController].
+ * Full-featured, embedded Jetpack Compose chat interface matching the Botzki Web Widget.
  */
 @Composable
 fun BotzkiChatView(
@@ -86,12 +92,15 @@ fun BotzkiChatView(
     themeMode: BotzkiThemeMode = BotzkiThemeMode.AUTO,
     primaryColor: String? = null,
     headerVariant: BotzkiHeaderVariant = BotzkiHeaderVariant.WAVE,
+    applyStatusBarPadding: Boolean = false,
     greetingTitle: String = "Hello! How can I help you today?",
     greeting: String = "Ask me anything or pick a topic below to get started.",
     templateTitle: String = "POPULAR QUESTIONS",
     templateMessages: List<BotzkiTemplateMessage> = emptyList(),
     placeholder: String = "Compose your message...",
     enableImageUpload: Boolean = true,
+    enableEmoji: Boolean = true,
+    enableVoiceCall: Boolean? = null,
     showSupportButton: Boolean = true,
     showNewChatButton: Boolean = true,
     showCloseButton: Boolean = false,
@@ -106,6 +115,7 @@ fun BotzkiChatView(
     val uiState by controller.uiState.collectAsState()
     val resolvedPrimary = primaryColor ?: uiState.botInfo?.primaryColor
     val palette = rememberBotzkiPalette(themeMode = themeMode, primaryColorHex = resolvedPrimary)
+    val isVoiceCallEnabled = enableVoiceCall ?: if (Botzki.isInitialized) Botzki.config.enableVoiceCall else true
 
     val displayTitle = title ?: uiState.botInfo?.widgetTitle ?: uiState.botInfo?.name ?: "AI Assistant"
     val displaySubtitle = subtitle ?: uiState.botInfo?.widgetSubtitle
@@ -121,10 +131,35 @@ fun BotzkiChatView(
     var pendingImageBase64 by remember { mutableStateOf<String?>(null) }
     var pendingImageMime by remember { mutableStateOf<String?>(null) }
     var localError by remember { mutableStateOf<String?>(null) }
+    var showEmojiMenu by remember { mutableStateOf(false) }
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
+
+    val voiceManager = remember(uiState.sessionId, isVoiceCallEnabled) {
+        val cfg = if (Botzki.isInitialized) Botzki.config else null
+        BotzkiVoiceCallManager(
+            context = context,
+            botId = cfg?.botId ?: "",
+            apiHost = cfg?.normalizedApiHost ?: "https://api.botzki.com",
+            sessionId = uiState.sessionId,
+            visitorName = cfg?.user?.name,
+            visitorEmail = cfg?.user?.email,
+            enabled = isVoiceCallEnabled && cfg != null,
+            scope = scope
+        )
+    }
+
+    DisposableEffect(voiceManager) {
+        onDispose { voiceManager.dispose() }
+    }
+
+    LaunchedEffect(uiState.activeTicketId) {
+        voiceManager.updateTicketId(uiState.activeTicketId)
+    }
+
+    val voiceState by voiceManager.state.collectAsState()
 
     val photoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -161,7 +196,6 @@ fun BotzkiChatView(
         }
     }
 
-    // Email-required dialog during human handoff
     if (uiState.requiresEmailForHandoff) {
         var emailInput by remember { mutableStateOf("") }
         var nameInput by remember { mutableStateOf("") }
@@ -214,311 +248,400 @@ fun BotzkiChatView(
         )
     }
 
-    Column(
+    Box(
         modifier = modifier
             .fillMaxSize()
             .background(palette.background)
             .imePadding()
             .navigationBarsPadding()
     ) {
-        BotzkiHeader(
-            title = displayTitle,
-            subtitle = displaySubtitle,
-            palette = palette,
-            headerVariant = headerVariant,
-            isHandoffActive = uiState.isHandoffActive,
-            operatorName = uiState.assignedOperator?.name,
-            showSupportButton = showSupportButton,
-            showNewChatButton = showNewChatButton,
-            showCloseButton = showCloseButton,
-            onSupportClick = { controller.requestHumanHandoff(reason = "User requested from header") },
-            onNewChatClick = { controller.newChat() },
-            onCloseClick = onClose
-        )
+        Column(modifier = Modifier.fillMaxSize()) {
+            BotzkiHeader(
+                title = displayTitle,
+                subtitle = displaySubtitle,
+                palette = palette,
+                headerVariant = headerVariant,
+                applyStatusBarPadding = applyStatusBarPadding,
+                isHandoffActive = uiState.isHandoffActive,
+                operatorName = uiState.assignedOperator?.name,
+                enableVoiceCall = isVoiceCallEnabled,
+                showSupportButton = showSupportButton,
+                showNewChatButton = showNewChatButton,
+                showCloseButton = showCloseButton,
+                onSupportClick = { controller.requestHumanHandoff(reason = "User requested from header") },
+                onCallClick = { voiceManager.startCall() },
+                onNewChatClick = { controller.newChat() },
+                onClearChatClick = { controller.clearMessages() },
+                onCloseClick = onClose
+            )
 
-        // Live Human Handoff Status Banner
-        if (showHandoffBanner && (uiState.isHandoffActive || uiState.isWaitingForHuman)) {
-            Surface(
-                color = if (uiState.isWaitingForHuman) Color(0xFFFEF3C7) else Color(0xFFDCFCE7),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+            // Live Human Handoff Banner (matches web)
+            if (showHandoffBanner && (uiState.isHandoffActive || uiState.isWaitingForHuman)) {
+                Surface(
+                    color = if (uiState.isWaitingForHuman) Color(0xFFFEF3C7) else Color(0xFFECFDF5),
+                    border = BorderStroke(1.dp, if (uiState.isWaitingForHuman) Color(0xFFFDE68A) else Color(0xFFA7F3D0)),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(
-                        text = if (uiState.isWaitingForHuman) {
-                            "Connecting with support..."
-                        } else {
-                            "Connected with ${uiState.assignedOperator?.name ?: "Support Specialist"}"
-                        },
-                        color = Color(0xFF0F172A),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier.weight(1f)
-                    )
-                    if (showBackToBotButton) {
-                        Text(
-                            text = "Back to Bot",
-                            color = palette.primary,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .clickable { controller.cancelHumanHandoff() }
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(if (uiState.isWaitingForHuman) Color(0xFFF59E0B) else Color(0xFF10B981))
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            val opLabel = uiState.assignedOperator?.name?.let {
+                                if (it.contains("@")) it.substringBefore("@") else it
+                            } ?: "Support"
+                            Text(
+                                text = if (uiState.isWaitingForHuman) "Connecting with support..." else "Agent: $opLabel",
+                                color = Color(0xFF0F172A),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (isVoiceCallEnabled && uiState.isHandoffActive && !uiState.isWaitingForHuman) {
+                                Surface(
+                                    color = Color(0xFFDCFCE7),
+                                    shape = RoundedCornerShape(6.dp),
+                                    border = BorderStroke(1.dp, Color(0xFFBBF7D0)),
+                                    modifier = Modifier.clickable { voiceManager.startCall() }
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Call,
+                                            contentDescription = "Call support",
+                                            tint = Color(0xFF15803D),
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = "Call",
+                                            color = Color(0xFF15803D),
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                }
+                            }
+                            if (showBackToBotButton) {
+                                Text(
+                                    text = if (uiState.isWaitingForHuman) "Cancel" else "Back to Bot",
+                                    color = palette.primary,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .clickable { controller.cancelHumanHandoff() }
+                                        .padding(horizontal = 6.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
                     }
                 }
             }
-        }
 
-        // Messages or Welcome Screen
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-        ) {
-            if (uiState.messages.isEmpty()) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Text(
-                        text = greetingTitle,
-                        color = palette.textPrimary,
-                        fontSize = 19.sp,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = greeting,
-                        color = palette.textSecondary,
-                        fontSize = 13.sp,
-                        textAlign = TextAlign.Center
-                    )
-
-                    if (templates.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(22.dp))
+            // Messages or Welcome Screen (matches web)
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+            ) {
+                if (uiState.messages.isEmpty()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(palette.surfaceVariant),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.SmartToy,
+                                contentDescription = null,
+                                tint = palette.primary,
+                                modifier = Modifier.size(26.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(14.dp))
                         Text(
-                            text = templateTitle,
-                            color = palette.textSecondary,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 0.8.sp
+                            text = greetingTitle,
+                            color = palette.textPrimary,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center
                         )
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            templates.chunked(2).forEach { rowItems ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    rowItems.forEach { item ->
-                                        Surface(
-                                            color = palette.surface,
-                                            shape = RoundedCornerShape(12.dp),
-                                            border = BorderStroke(1.dp, palette.border),
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .clickable { controller.sendMessage(item.prompt) }
-                                        ) {
-                                            Text(
-                                                text = item.title,
-                                                color = palette.textPrimary,
-                                                fontSize = 12.sp,
-                                                fontWeight = FontWeight.Medium,
-                                                textAlign = TextAlign.Center,
-                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp)
-                                            )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = greeting,
+                            color = palette.textSecondary,
+                            fontSize = 13.sp,
+                            textAlign = TextAlign.Center
+                        )
+
+                        if (templates.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(22.dp))
+                            Text(
+                                text = templateTitle,
+                                color = palette.textSecondary,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = 0.8.sp
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                templates.chunked(2).forEach { rowItems ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        rowItems.forEach { item ->
+                                            Surface(
+                                                color = if (palette.isDark) palette.surface else Color.White,
+                                                shape = RoundedCornerShape(12.dp),
+                                                border = BorderStroke(1.dp, palette.border),
+                                                shadowElevation = if (palette.isDark) 0.dp else 1.dp,
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .clickable { controller.sendMessage(item.prompt) }
+                                            ) {
+                                                Text(
+                                                    text = item.title,
+                                                    color = palette.textPrimary,
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.Medium,
+                                                    textAlign = TextAlign.Center,
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp)
+                                                )
+                                            }
                                         }
-                                    }
-                                    if (rowItems.size == 1) {
-                                        Spacer(modifier = Modifier.weight(1f))
+                                        if (rowItems.size == 1) {
+                                            Spacer(modifier = Modifier.weight(1f))
+                                        }
                                     }
                                 }
                             }
                         }
                     }
-                }
-            } else {
-                LazyColumn(
-                    state = listState,
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    items(uiState.messages, key = { it.id }) { msg ->
-                        BotzkiMessageBubble(
-                            message = msg,
-                            palette = palette,
-                            showFeedback = showFeedback,
-                            showCitations = showCitations,
-                            showCopyButton = showCopyButton,
-                            onFeedback = { id, rating -> controller.submitFeedback(id, rating) },
-                            onExecuteAction = { controller.executeAction(it) },
-                            onCancelAction = { controller.cancelAction(it) }
-                        )
-                    }
-
-                    // Inline CSAT Card when ticket resolves
-                    if (!uiState.pendingCsatTicketId.isNullOrBlank()) {
-                        item(key = "csat_card") {
-                            CsatRatingCard(
+                } else {
+                    LazyColumn(
+                        state = listState,
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        items(uiState.messages, key = { it.id }) { msg ->
+                            BotzkiMessageBubble(
+                                message = msg,
                                 palette = palette,
-                                submitted = uiState.csatSubmitted,
-                                onSubmit = { rating, comment -> controller.submitCsat(rating, comment) }
+                                showFeedback = showFeedback,
+                                showCitations = showCitations,
+                                showCopyButton = showCopyButton,
+                                onFeedback = { id, rating -> controller.submitFeedback(id, rating) },
+                                onExecuteAction = { controller.executeAction(it) },
+                                onCancelAction = { controller.cancelAction(it) }
                             )
+                        }
+
+                        if (!uiState.pendingCsatTicketId.isNullOrBlank()) {
+                            item(key = "csat_card") {
+                                CsatRatingCard(
+                                    palette = palette,
+                                    submitted = uiState.csatSubmitted,
+                                    onSubmit = { rating, comment -> controller.submitCsat(rating, comment) }
+                                )
+                            }
                         }
                     }
                 }
             }
-        }
 
-        // Error Banner with Retry
-        val activeError = localError ?: uiState.error
-        if (!activeError.isNullOrBlank()) {
+            // Error Banner with Retry
+            val activeError = localError ?: uiState.error
+            if (!activeError.isNullOrBlank()) {
+                Surface(
+                    color = palette.danger.copy(alpha = 0.12f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = activeError,
+                            color = palette.danger,
+                            fontSize = 12.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (uiState.error != null) {
+                            IconButton(onClick = { controller.retryLastMessage() }, modifier = Modifier.size(28.dp)) {
+                                Icon(Icons.Rounded.Refresh, contentDescription = "Retry", tint = palette.danger, modifier = Modifier.size(16.dp))
+                            }
+                        }
+                        IconButton(
+                            onClick = {
+                                localError = null
+                                controller.dismissError()
+                            },
+                            modifier = Modifier.size(28.dp)
+                        ) {
+                            Icon(Icons.Rounded.Close, contentDescription = "Dismiss", tint = palette.danger, modifier = Modifier.size(16.dp))
+                        }
+                    }
+                }
+            }
+
+            // Web-matching Composer Card
             Surface(
-                color = palette.danger.copy(alpha = 0.12f),
+                color = if (palette.isDark) palette.surface else Color.White,
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, palette.border),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 4.dp),
-                shape = RoundedCornerShape(10.dp)
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = activeError,
-                        color = palette.danger,
-                        fontSize = 12.sp,
-                        modifier = Modifier.weight(1f)
-                    )
-                    if (uiState.error != null) {
-                        IconButton(onClick = { controller.retryLastMessage() }, modifier = Modifier.size(28.dp)) {
-                            Icon(Icons.Rounded.Refresh, contentDescription = "Retry", tint = palette.danger, modifier = Modifier.size(16.dp))
-                        }
-                    }
-                    IconButton(
-                        onClick = {
-                            localError = null
-                            controller.dismissError()
-                        },
-                        modifier = Modifier.size(28.dp)
-                    ) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Dismiss", tint = palette.danger, modifier = Modifier.size(16.dp))
-                    }
-                }
-            }
-        }
-
-        // Composer Card
-        Surface(
-            color = palette.surface,
-            shape = RoundedCornerShape(18.dp),
-            border = BorderStroke(1.dp, palette.border),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp)
-        ) {
-            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                if (!pendingImageBase64.isNullOrBlank()) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(bottom = 6.dp)
-                    ) {
-                        Surface(
-                            color = palette.surfaceVariant,
-                            shape = RoundedCornerShape(8.dp)
+                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                    if (!pendingImageBase64.isNullOrBlank()) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(bottom = 6.dp)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            Surface(
+                                color = palette.surfaceVariant,
+                                shape = RoundedCornerShape(8.dp)
                             ) {
-                                Text("Image attached", color = palette.textPrimary, fontSize = 11.sp)
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Icon(
-                                    imageVector = Icons.Rounded.Close,
-                                    contentDescription = "Remove attachment",
-                                    tint = palette.textSecondary,
-                                    modifier = Modifier
-                                        .size(14.dp)
-                                        .clickable {
-                                            pendingImageBase64 = null
-                                            pendingImageMime = null
-                                        }
-                                )
-                            }
-                        }
-                    }
-                }
-
-                BasicTextField(
-                    value = inputText,
-                    onValueChange = { inputText = it },
-                    textStyle = TextStyle(
-                        color = palette.textPrimary,
-                        fontSize = 14.sp,
-                        lineHeight = 20.sp
-                    ),
-                    cursorBrush = SolidColor(palette.primary),
-                    maxLines = 4,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp),
-                    decorationBox = { inner ->
-                        if (inputText.isEmpty()) {
-                            Text(placeholder, color = palette.textSecondary, fontSize = 14.sp)
-                        }
-                        inner()
-                    }
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (enableImageUpload) {
-                            IconButton(
-                                onClick = {
-                                    photoPicker.launch(
-                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                ) {
+                                    Text("Image attached", color = palette.textPrimary, fontSize = 11.sp)
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Icon(
+                                        imageVector = Icons.Rounded.Close,
+                                        contentDescription = "Remove attachment",
+                                        tint = palette.textSecondary,
+                                        modifier = Modifier
+                                            .size(14.dp)
+                                            .clickable {
+                                                pendingImageBase64 = null
+                                                pendingImageMime = null
+                                            }
                                     )
-                                },
-                                modifier = Modifier.size(34.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.AttachFile,
-                                    contentDescription = "Attach image",
-                                    tint = palette.textSecondary,
-                                    modifier = Modifier.size(18.dp)
-                                )
+                                }
                             }
                         }
                     }
 
-                    val canSend = inputText.isNotBlank() || !pendingImageBase64.isNullOrBlank()
-                    Box(
+                    BasicTextField(
+                        value = inputText,
+                        onValueChange = { inputText = it },
+                        textStyle = TextStyle(
+                            color = palette.textPrimary,
+                            fontSize = 14.sp,
+                            lineHeight = 20.sp
+                        ),
+                        cursorBrush = SolidColor(palette.primary),
+                        maxLines = 4,
                         modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(
-                                when {
-                                    uiState.isStreaming -> palette.danger
-                                    canSend -> palette.primary
-                                    else -> palette.surfaceVariant
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp),
+                        decorationBox = { inner ->
+                            if (inputText.isEmpty()) {
+                                Text(placeholder, color = palette.textSecondary, fontSize = 13.5.sp)
+                            }
+                            inner()
+                        }
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (enableEmoji) {
+                                Box {
+                                    IconButton(
+                                        onClick = { showEmojiMenu = true },
+                                        modifier = Modifier.size(32.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.SentimentSatisfiedAlt,
+                                            contentDescription = "Insert emoji",
+                                            tint = palette.textSecondary,
+                                            modifier = Modifier.size(19.dp)
+                                        )
+                                    }
+                                    DropdownMenu(
+                                        expanded = showEmojiMenu,
+                                        onDismissRequest = { showEmojiMenu = false }
+                                    ) {
+                                        Row(modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
+                                            listOf("😊", "👋", "👍", "❤️", "🙏", "🎉").forEach { emoji ->
+                                                Text(
+                                                    text = emoji,
+                                                    fontSize = 20.sp,
+                                                    modifier = Modifier
+                                                        .clickable {
+                                                            inputText += emoji
+                                                            showEmojiMenu = false
+                                                        }
+                                                        .padding(horizontal = 6.dp, vertical = 4.dp)
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
-                            )
-                            .clickable(enabled = uiState.isStreaming || canSend) {
+                            }
+                            if (enableImageUpload) {
+                                IconButton(
+                                    onClick = {
+                                        photoPicker.launch(
+                                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                        )
+                                    },
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.AttachFile,
+                                        contentDescription = "Attach image",
+                                        tint = palette.textSecondary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        val canSend = inputText.isNotBlank() || !pendingImageBase64.isNullOrBlank()
+                        IconButton(
+                            enabled = uiState.isStreaming || canSend,
+                            onClick = {
                                 if (uiState.isStreaming) {
                                     controller.stopStreaming()
                                 } else {
@@ -531,28 +654,45 @@ fun BotzkiChatView(
                                     controller.sendMessage(msg, img, mime)
                                 }
                             },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = if (uiState.isStreaming) Icons.Rounded.Stop else Icons.AutoMirrored.Rounded.Send,
-                            contentDescription = if (uiState.isStreaming) "Stop" else "Send",
-                            tint = if (uiState.isStreaming || canSend) Color.White else palette.textSecondary,
-                            modifier = Modifier.size(16.dp)
-                        )
+                            modifier = Modifier.size(34.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (uiState.isStreaming) Icons.Rounded.Stop else Icons.AutoMirrored.Rounded.Send,
+                                contentDescription = if (uiState.isStreaming) "Stop" else "Send",
+                                tint = when {
+                                    uiState.isStreaming -> palette.danger
+                                    canSend -> palette.primary
+                                    else -> palette.textSecondary.copy(alpha = 0.5f)
+                                },
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
                     }
                 }
             }
+
+            if (showBranding) {
+                Text(
+                    text = "Powered by ⚡ Botzki",
+                    color = palette.textSecondary,
+                    fontSize = 11.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp)
+                )
+            }
         }
 
-        if (showBranding) {
-            Text(
-                text = "Powered by ⚡ Botzki",
-                color = palette.textSecondary,
-                fontSize = 11.sp,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 8.dp)
+        if (isVoiceCallEnabled) {
+            BotzkiVoiceCallOverlay(
+                callState = voiceState,
+                palette = palette,
+                onAnswer = { voiceManager.answerCall() },
+                onReject = { voiceManager.rejectCall() },
+                onEndCall = { voiceManager.endCall() },
+                onToggleMute = { voiceManager.toggleMute() },
+                onToggleSpeaker = { voiceManager.toggleSpeaker() }
             )
         }
     }
