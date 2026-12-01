@@ -189,17 +189,21 @@ class BotzkiClient(
                             if (!chunk.citations.isNullOrEmpty()) {
                                 citations = chunk.citations
                             }
-                            if (chunk.proposedAction != null) {
-                                proposedAction = chunk.proposedAction
+                            val resolvedAction = chunk.proposedAction ?: chunk.proposed_action
+                            if (resolvedAction != null) {
+                                proposedAction = resolvedAction
                             }
-                            if (chunk.microWidget != null) {
-                                microWidget = chunk.microWidget
+                            val resolvedMicro = chunk.microWidget ?: chunk.micro_widget
+                            if (resolvedMicro != null) {
+                                microWidget = resolvedMicro
                             }
-                            if (chunk.leadCapture != null) {
-                                leadCapture = chunk.leadCapture
+                            val resolvedLead = chunk.leadCapture ?: chunk.lead_capture
+                            if (resolvedLead != null) {
+                                leadCapture = resolvedLead
                             }
-                            if (chunk.insufficientEvidence != null) {
-                                insufficientEvidence = chunk.insufficientEvidence
+                            val resolvedInsufficient = chunk.insufficientEvidence ?: chunk.insufficient_evidence
+                            if (resolvedInsufficient != null) {
+                                insufficientEvidence = resolvedInsufficient
                             }
                         } catch (_: Exception) {
                             if (dataStr.isNotEmpty()) {
@@ -560,9 +564,13 @@ class BotzkiClient(
         val answer: String? = null,
         val citations: List<Citation>? = null,
         val proposedAction: ProposedBotAction? = null,
+        val proposed_action: ProposedBotAction? = null,
         val microWidget: MicroWidgetData? = null,
+        val micro_widget: MicroWidgetData? = null,
         val leadCapture: LeadCaptureData? = null,
-        val insufficientEvidence: Boolean? = null
+        val lead_capture: LeadCaptureData? = null,
+        val insufficientEvidence: Boolean? = null,
+        val insufficient_evidence: Boolean? = null
     )
 
     @Serializable
